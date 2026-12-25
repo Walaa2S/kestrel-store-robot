@@ -1,8 +1,14 @@
 # Kestrel
 
+![Cartoon of the Kestrel robot reading a QR label on a shop shelf](images/shop.svg)
+
 A small store robot. It reads product codes with a camera, counts each item once, is driven by hand gestures, and shows the stock on a dashboard. It was built as a university robotics project.
 
 You can try most of it with only a laptop and a webcam.
+
+![Three steps: read the label, count it once, see the stock](images/how-it-works.svg)
+
+The pictures are illustrations. The real car looks different.
 
 ## What works and what does not
 
@@ -42,6 +48,8 @@ Use two terminals in the project folder:
 ```
 
 Open http://127.0.0.1:8000, pick the shelf, then show a label to the webcam. Labels are in `labels`; print `QR_only_A4.pdf` or show `QR_only.png` on a phone. Press Q in the camera window to quit and R to reset its count. R does not reset the dashboard; restart `dashboard.py` for that.
+
+![Hand gestures: index up, index down, thumb left, thumb right, open palm](images/gestures.svg)
 
 | Gesture | Car |
 |---|---|
