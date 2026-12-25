@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel</title>
+<style>
+  :root { color-scheme: dark; --bg:#04131c; --card:#08222e; --ink:#e9fbfa; --muted:#93b4bb; --line:#1b4a55; --track:#12343f; --glow:#2ee6d6; --bad:#ff9a90; --p0:#12a89f; --p1:#3987e5; --p2:#c98500; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0, #0b3442, var(--bg) 60%) fixed; color: var(--ink); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 32px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .brand { margin-right: auto; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: 3px; text-transform: uppercase; color: var(--glow); }
+  p { margin: 0; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .card { position: relative; grid-column: span 12; min-width: 0; padding: 0 16px 16px; background: linear-gradient(160deg, #0b2d3b, var(--card)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 0 18px #2ee6d612; }
+  .card::before { content: ""; position: absolute; top: -1px; left: 18px; width: 60px; height: 2px; background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+  h2 { margin: 0 0 12px; padding: 11px 0 9px; font-size: 14px; font-weight: 600; letter-spacing: .4px; border-bottom: 1px solid var(--line); }
+  .num { display: block; font-size: 32px; font-weight: 600; line-height: 1.15; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .kpis div, .stat { border-left: 3px solid var(--glow); padding-left: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+  svg { display: block; width: 100%; overflow: visible; }
+  #overview { height: 210px; margin-top: 8px; }
+  #tempChart, #humChart { height: 130px; margin-top: 6px; }
+  .gauges, .donuts { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px; text-align: center; }
+  .gauge { position: relative; flex: 1 1 130px; max-width: 190px; color: var(--muted); }
+  .gauge b { position: absolute; left: 0; right: 0; top: 46%; font-size: 21px; color: var(--ink); }
+  .donut { position: relative; flex: 1 1 90px; max-width: 120px; color: var(--muted); }
+  .donut b { position: absolute; left: 0; right: 0; top: 33%; font-size: 19px; color: var(--ink); }
+  .stats { display: grid; gap: 14px; margin-bottom: 14px; }
+  .stat span { display: block; color: var(--muted); font-size: 13px; }
+  .stat b { font-size: 20px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 96px 1fr 32px; gap: 10px; align-items: center; margin-top: 12px; }
+  .row i { display: block; height: 16px; background: var(--track); border-radius: 0 4px 4px 0; }
+  .row i u { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+  .row b { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  #rows tr:last-child td { font-weight: 600; border-bottom: 0; }
+  button, select, input { font: inherit; padding: 7px 12px; color: var(--ink); background: #0a2a37; border: 1px solid var(--line); border-radius: 7px; }
+  button { cursor: pointer; }
+  button:hover:enabled, button:focus-visible, select:focus-visible, input:focus-visible { border-color: var(--glow); outline: none; box-shadow: 0 0 8px #2ee6d655; }
+  input[type=checkbox] { accent-color: var(--glow); }
+  .remote label { display: block; margin-bottom: 8px; }
+  .pad { display: grid; grid-template-columns: repeat(3, minmax(0, 92px)); gap: 8px; justify-content: center; margin-top: 12px; }
+  .pad button { height: 50px; padding: 0; touch-action: none; user-select: none; font-weight: 600; }
+  .pad button:disabled { opacity: .4; cursor: default; }
+  .pad button.on { background: var(--glow); color: #04131c; }
+  .pad #stop { background: #b42318; border-color: #ff7a6e; color: #fff; }
+  #demo { background: #3a2a10; color: #ffd08a; border: 1px solid #8a5a12; padding: 9px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; }
+  #server { color: var(--bad); }
+  .act { font-weight: 600; }
+  .act.remove { color: var(--bad); }
+  .act.offer { color: #ffc46b; }
+  .act.front { color: var(--glow); }
+  [hidden] { display: none !important; }
+  @media (min-width: 720px) { .m6 { grid-column: span 6; } }
+  @media (min-width: 1080px) { .w3 { grid-column: span 3; } .w4 { grid-column: span 4; } .w5 { grid-column: span 5; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><h1>Kestrel</h1><p>Store robot control center</p></div>
+  <span id="server" role="status"></span>
+  <label>Current shelf <select id="shelf"></select></label>
+  <input id="ip" value="192.168.4.1" placeholder="ESP32 IP" aria-label="ESP32 IP" size="13">
+  <button id="connect">Connect</button>
+  <button id="toggle">Use DEMO data</button>
+  <button id="csv">Download CSV</button>
+</header>
+<div id="demo" hidden>DEMO: these numbers are made up. They are not results.</div>
+<div class="grid">
+  <section class="card"><h2>Robot camera</h2><p id="camNote">Camera off. Run read_codes.py with the phone address.</p>
+    <img id="cam" alt="Live view from the robot camera" style="display:none;width:100%;max-width:640px;border-radius:12px"></section>
+  <section class="card w5"><h2>Store overview</h2>
+    <div class="kpis"><div><span class="num" id="ktotal">-</span><p>Total items</p></div><div><span class="num" id="kshelf">-</span><p>On this shelf</p></div></div>
+    <div class="legend" id="legend"></div>
+    <svg id="overview" role="img" aria-label="Items per shelf, split by product"></svg></section>
+  <section class="card w4 m6"><h2>Environment</h2>
+    <div class="gauges"><div class="gauge"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--track)" stroke-width="11"/><path id="tempArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--glow)" stroke-width="11" pathLength="100" stroke-dasharray="0 200"/></svg><b id="temp">-</b>Temperature, 0 to 50</div><div class="gauge"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--track)" stroke-width="11"/><path id="humArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--glow)" stroke-width="11" pathLength="100" stroke-dasharray="0 200"/></svg><b id="hum">-</b>Humidity, 0 to 100</div><div class="gauge"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--track)" stroke-width="11"/><path id="distArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="var(--glow)" stroke-width="11" pathLength="100" stroke-dasharray="0 200"/></svg><b id="dist">-</b>Distance, 0 to 400</div></div></section>
+  <section class="card w3 m6 remote"><h2>Robot</h2>
+    <div class="stats">
+      <div class="stat"><span>Connection</span><b id="conn">Not connected</b></div>
+      <div class="stat"><span>Movement</span><b id="move">-</b></div>
+      <div class="stat"><span>Level (tilt)</span><b id="tilt">-</b></div>
+    </div></section>
+  <section class="card w4 m6"><h2>Temperature (°C)</h2><p id="tempNote"></p><svg id="tempChart" role="img" aria-label="Temperature, last 60 readings"></svg></section>
+  <section class="card w4 m6"><h2>Humidity (%)</h2><p id="humNote"></p><svg id="humChart" role="img" aria-label="Humidity, last 60 readings"></svg></section>
+  <section class="card w4 remote"><h2>Remote control</h2>
+    <label><input type="checkbox" id="manual"> Manual mode</label>
+    <p>Hold a button or arrow key to move. Release or Space stops.</p>
+    <p id="sent" role="status"></p>
+    <div class="pad">
+      <span></span><button data-cmd="F" disabled>Forward</button><span></span>
+      <button data-cmd="L" disabled>Left</button><button id="stop">STOP</button><button data-cmd="R" disabled>Right</button>
+      <span></span><button data-cmd="B" disabled>Backward</button><span></span>
+    </div></section>
+  <section class="card w4 m6"><h2 id="ptitle">Items by product</h2><div id="byProduct"></div></section>
+  <section class="card w4 m6"><h2>Share of all items by shelf</h2><div class="donuts" id="byShelf"></div></section>
+  <section class="card w4"><h2>Count by product and shelf</h2>
+    <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></section>
+  <section class="card"><h2>Expiry and offers</h2>
+    <p id="expNote"></p>
+    <div class="scroll"><table><thead><tr><th>Item</th><th>Shelf</th><th>Expires</th><th>Days left</th><th>Action</th></tr></thead><tbody id="expRows"></tbody></table></div></section>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const MOVES = {F: "Forward", B: "Backward", L: "Left", R: "Right", S: "Stopped"};
+const UNITS = {temp: " °C", hum: " %", tilt: "°", dist: " cm"};
+const FULL = {temp: 50, hum: 100, dist: 400};  // full scale of each gauge
+const color = i => `var(--p${i % 3})`;  // three products
+let demo = false, demoState = null, real = null, reading = {}, lastReading = 0, ws = null;
+
+const state = () => demo ? demoState : real;
+
+function showReadings() {
+  for (const k in UNITS) $(k).textContent = typeof reading[k] === "number" ? reading[k] + UNITS[k] : "-";
+  for (const k in FULL) {
+    const part = typeof reading[k] === "number" ? Math.min(1, Math.max(0, reading[k] / FULL[k])) : 0;
+    $(k + "Arc").style.strokeDasharray = part * 100 + " 200";
+  }
+  $("move").textContent = MOVES[reading.move] || "-";
+}
+
+const sum = a => a.reduce((n, x) => n + x, 0);
+
+function bars(id, data) {
+  const max = Math.max(1, ...data.map(d => d[1]));
+  $(id).replaceChildren(...data.map(([name, n], i) => {
+    const row = document.createElement("div"), label = document.createElement("span");
+    const track = document.createElement("i"), fill = document.createElement("u"), value = document.createElement("b");
+    row.className = "row";
+    row.title = name + ": " + n;
+    label.textContent = name;
+    value.textContent = n;
+    fill.style.background = color(i);
+    fill.style.width = n / max * 100 + "%";
+    track.append(fill);
+    row.append(label, track, value);
+    return row;
+  }));
+}
+
+function donuts(data, total) {
+  $("byShelf").replaceChildren(...data.map(([name, n]) => {
+    const d = document.createElement("div"), b = document.createElement("b");
+    const part = total ? n / total * 100 : 0;
+    d.className = "donut";
+    d.title = n + " of " + total + " items";
+    d.innerHTML = `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--track)" stroke-width="9"/><circle cx="40" cy="40" r="32" fill="none" stroke="var(--glow)" stroke-width="9" pathLength="100" stroke-dasharray="${part} 200" transform="rotate(-90 40 40)"/></svg>`;
+    b.textContent = total ? Math.round(part) + "%" : "-";
+    d.append(b, "Shelf " + name + ": " + n);
+    return d;
+  }));
+}
+
+function drawOverview() {
+  const s = state();
+  if (!s) return;
+  const keys = Object.keys(s.products), svg = $("overview"), w = svg.clientWidth || 400;
+  const totals = s.shelves.map(x => sum(keys.map(k => s.counts[x][k])));
+  const max = Math.max(4, Math.ceil(Math.max(...totals) / 4) * 4), y = a => 180 - a / max * 165;
+  const step = (w - 34) / s.shelves.length, bw = Math.min(90, step * .6);
+  svg.setAttribute("viewBox", `0 0 ${w} 210`);
+  let out = [0, max / 2, max].map(a => `<line x1="30" x2="${w}" y1="${y(a)}" y2="${y(a)}" stroke="var(--line)"/><text x="24" y="${y(a) + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${a}</text>`).join("");
+  s.shelves.forEach((x, i) => {
+    const left = 34 + step * i + (step - bw) / 2;
+    let base = 0;
+    keys.forEach((k, j) => {
+      const n = s.counts[x][k];
+      if (n) out += `<rect x="${left}" y="${y(base + n)}" width="${bw}" height="${Math.max(1, y(base) - y(base + n) - 2)}" rx="2" fill="${color(j)}"><title>Shelf ${x}, ${s.products[k]}: ${n}</title></rect>`;
+      base += n;
+    });
+    out += `<text x="${left + bw / 2}" y="${y(base) - 6}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${base}</text><text x="${left + bw / 2}" y="202" text-anchor="middle" font-size="13" fill="var(--muted)">Shelf ${x}</text>`;
+  });
+  svg.innerHTML = out;
+  $("legend").replaceChildren(...keys.map((k, j) => {
+    const item = document.createElement("span"), dot = document.createElement("i");
+    dot.style.background = color(j);
+    item.append(dot, s.products[k]);
+    return item;
+  }));
+}
+
+function tableRow(values, tag) {
+  const tr = document.createElement("tr");
+  for (const v of values) {
+    const cell = document.createElement(tag);
+    cell.textContent = v;
+    tr.append(cell);
+  }
+  return tr;
+}
+
+let shown = "";
+function showCounts() {
+  const s = state();
+  if (!s) return;
+  if ($("shelf").options.length !== s.shelves.length)
+    $("shelf").replaceChildren(...s.shelves.map(x => new Option(x, x)));
+  if (document.activeElement !== $("shelf")) $("shelf").value = s.shelf;
+  if (JSON.stringify(s) === shown) return;  // no redraw when nothing changed
+  shown = JSON.stringify(s);
+  const keys = Object.keys(s.products);
+  const shelfTotal = x => sum(keys.map(k => s.counts[x][k]));
+  const total = sum(s.shelves.map(shelfTotal));
+  $("kshelf").textContent = shelfTotal(s.shelf);
+  $("ktotal").textContent = total;
+  $("ptitle").textContent = "Items by product, shelf " + s.shelf;
+  bars("byProduct", keys.map(k => [s.products[k], s.counts[s.shelf][k]]));
+  donuts(s.shelves.map(x => [x, shelfTotal(x)]), total);
+  drawOverview();
+  $("head").replaceChildren(tableRow(["Product", ...s.shelves.map(x => "Shelf " + x), "Total"], "th"));
+  const rows = keys.map(k => [s.products[k], ...s.shelves.map(x => s.counts[x][k]), sum(s.shelves.map(x => s.counts[x][k]))]);
+  rows.push(["Total", ...s.shelves.map(shelfTotal), total]);
+  $("rows").replaceChildren(...rows.map(r => tableRow(r, "td")));
+  showExpiry(s);
+}
+
+// Items near or past their expiry date. The shop owner makes the final decision.
+const ACT = {"Remove from shelf": "remove", "Put on offer": "offer", "Move to front": "front"};
+function showExpiry(s) {
+  const list = demo ? [] : s.alerts || [];
+  const n = s.checked || 0;
+  $("expNote").textContent = demo ? "Not shown with DEMO data"
+    : !n ? "No counted items with an expiry date yet"
+    : `${n} counted items checked, ${list.length} need action. Suggestions only, the shop decides.`;
+  $("expRows").replaceChildren(...list.map(a => {
+    const tr = tableRow([a.item, a.shelf, a.expires, a.days < 0 ? `${-a.days} days ago` : a.days, a.action], "td");
+    tr.lastChild.className = "act " + ACT[a.action];
+    return tr;
+  }));
+}
+
+const past = {temp: [], hum: []};
+const hover = {temp: null, hum: null};
+
+function addHistory() {
+  for (const k in past) if (typeof reading[k] === "number") {
+    past[k].push({v: reading[k], t: new Date().toLocaleTimeString()});
+    if (past[k].length > 60) past[k].shift();
+  }
+  drawLines();
+}
+
+function drawLines() {
+  for (const k in past) {
+    const h = past[k], svg = $(k + "Chart"), w = svg.clientWidth || 400, n = h.length;
+    svg.setAttribute("viewBox", `0 0 ${w} 130`);
+    if (n < 2) { svg.replaceChildren(); $(k + "Note").textContent = "No data yet"; continue; }
+    const v = h.map(p => p.v), lo = Math.floor(Math.min(...v)) - 1, hi = Math.ceil(Math.max(...v)) + 1;
+    const x = i => 34 + i * (w - 46) / (n - 1), y = a => 120 - (a - lo) / (hi - lo) * 110;
+    const at = hover[k] === null ? n - 1 : Math.min(n - 1, Math.max(0, Math.round((hover[k] - 34) / (w - 46) * (n - 1))));
+    const grid = [lo, hi].map(a => `<line x1="34" x2="${w - 12}" y1="${y(a)}" y2="${y(a)}" stroke="var(--line)"/><text x="28" y="${y(a) + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${a}</text>`).join("");
+    const cross = hover[k] === null ? "" : `<line x1="${x(at)}" x2="${x(at)}" y1="10" y2="120" stroke="var(--muted)"/>`;
+    svg.innerHTML = grid + cross + `<polyline fill="none" stroke="var(--glow)" stroke-width="2" stroke-linejoin="round" points="${v.map((a, i) => x(i) + "," + y(a)).join(" ")}"/><circle cx="${x(at)}" cy="${y(v[at])}" r="4" fill="var(--glow)" stroke="var(--card)" stroke-width="2"/>`;
+    $(k + "Note").textContent = hover[k] === null ? `Min ${Math.min(...v)}, average ${(sum(v) / n).toFixed(1)}, max ${Math.max(...v)}` : `${h[at].t}: ${v[at]}`;
+  }
+}
+
+async function poll() {
+  try {
+    real = await (await fetch("/state")).json();
+    $("server").textContent = "";
+  } catch {
+    $("server").textContent = "Server stopped. Counts are old.";
+  }
+  showCounts();
+}
+
+// Remote control. The car moves only while a button or key is held.
+const KEYS = {ArrowUp: "F", ArrowDown: "B", ArrowLeft: "L", ArrowRight: "R"};
+let held = null;
+
+function send(cmd) {
+  const ok = ws && ws.readyState === 1;
+  if (ok) ws.send(cmd);
+  $("sent").textContent = ok ? "Sent: " + MOVES[cmd] : "Not sent: robot not connected";
+}
+
+function showHeld() {
+  for (const b of document.querySelectorAll("[data-cmd]")) b.classList.toggle("on", b.dataset.cmd === held);
+}
+
+function press(cmd) {
+  if (!$("manual").checked || held === cmd) return;
+  held = cmd;
+  send(cmd);
+  showHeld();
+}
+
+function release() {
+  if (!held) return;
+  held = null;
+  send("S");
+  showHeld();
+}
+
+function stopNow() {
+  held = null;
+  send("S");
+  showHeld();
+}
+
+function disconnect() {
+  release();
+  if (ws) { ws.onopen = ws.onclose = ws.onmessage = null; ws.close(); ws = null; }
+  reading = {};
+  past.temp = [];
+  past.hum = [];
+  showReadings();
+  drawLines();
+}
+
+function connect() {
+  setDemo(false);
+  disconnect();
+  try {
+    ws = new WebSocket("ws://" + $("ip").value.trim() + "/ws");  // the ESP32 must use /ws
+  } catch {
+    $("conn").textContent = "Bad address";
+    return;
+  }
+  $("conn").textContent = "Connecting";
+  ws.onopen = () => { lastReading = Date.now(); $("conn").textContent = "Connected"; };
+  ws.onclose = () => { disconnect(); $("conn").textContent = "Not connected"; };
+  ws.onmessage = e => {
+    try { reading = JSON.parse(e.data) || {}; } catch { return; }
+    lastReading = Date.now();
+    $("conn").textContent = "Connected";
+    showReadings();
+    addHistory();
+  };
+}
+
+function setDemo(on) {
+  demo = on;
+  disconnect();
+  $("conn").textContent = on ? "DEMO" : "Not connected";
+  $("demo").hidden = !on;
+  $("toggle").textContent = on ? "Stop DEMO" : "Use DEMO data";
+  if (on && real) {
+    demoState = structuredClone(real);
+    for (const s of demoState.shelves)
+      for (const k in demoState.products) demoState.counts[s][k] = 1 + Math.floor(Math.random() * 5);
+  }
+  showCounts();
+}
+
+function tick() {
+  if (demo) {
+    const r = (a, b) => +(a + Math.random() * (b - a)).toFixed(1);
+    reading = {dist: r(20, 60), temp: r(23, 26), hum: r(45, 55), tilt: r(-3, 3), move: "FBLRS"[Math.floor(Math.random() * 5)]};
+    showReadings();
+    addHistory();
+  } else if (ws && ws.readyState === 1 && Date.now() - lastReading > 3000) {
+    reading = {};  // never show old readings as live
+    showReadings();
+    $("conn").textContent = "No data";
+  }
+}
+
+$("connect").onclick = connect;
+$("toggle").onclick = () => { if (real) setDemo(!demo); };
+$("shelf").onchange = async e => {
+  const shelf = e.target.value;
+  e.target.blur();
+  if (demo) { demoState.shelf = shelf; showCounts(); return; }
+  try {
+    await fetch("/shelf", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({shelf})});
+  } catch {}
+  poll();
+};
+$("csv").onclick = () => {
+  const s = state();
+  if (!s) return;
+  const src = demo ? "DEMO" : "REAL", time = new Date().toISOString();
+  const lines = [["time", "source", "shelf", "product", "count"]];
+  for (const x of s.shelves) for (const k in s.products) lines.push([time, src, x, s.products[k], s.counts[x][k]]);
+  lines.push([], ["time", "source", "reading", "value"]);
+  for (const k of ["temp", "hum", "tilt", "dist", "move"]) lines.push([time, src, k, reading[k] ?? ""]);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.map(l => l.join(",")).join("\n")], {type: "text/csv"}));
+  a.download = demo ? "kestrel_DEMO.csv" : "kestrel.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+for (const k in past) {
+  $(k + "Chart").onpointermove = e => { hover[k] = e.offsetX; drawLines(); };
+  $(k + "Chart").onpointerleave = () => { hover[k] = null; drawLines(); };
+}
+for (const b of document.querySelectorAll("[data-cmd]")) {
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); press(b.dataset.cmd); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = release;
+  b.oncontextmenu = e => e.preventDefault();
+}
+$("stop").onpointerdown = stopNow;
+$("stop").onclick = stopNow;
+$("manual").onchange = e => {
+  for (const b of document.querySelectorAll("[data-cmd]")) b.disabled = !e.target.checked;
+  if (!e.target.checked) stopNow();
+};
+document.onkeydown = e => {
+  if (e.target.matches("select, input:not([type=checkbox])")) return;
+  if (e.code === "Space" && $("manual").checked) { e.preventDefault(); stopNow(); }
+  else if (KEYS[e.code] && $("manual").checked) { e.preventDefault(); if (!e.repeat) press(KEYS[e.code]); }
+};
+document.onkeyup = e => { if (KEYS[e.code] && KEYS[e.code] === held) release(); };
+window.onblur = release;
+window.onpagehide = release;
+document.onvisibilitychange = () => { if (document.hidden) release(); };
+setInterval(() => { if (held) send(held); }, 200);  // the ESP32 stops after 0.5 s of silence
+window.onresize = () => { drawLines(); drawOverview(); };
+drawLines();
+poll();
+setInterval(poll, 1000);
+setInterval(tick, 1000);
+</script>
+<script>
+// Live view: read_codes.py saves a frame about 3 times a second
+(function live() {
+  const img = new Image();
+  img.onload = () => { cam.src = img.src; cam.style.display = "block"; camNote.style.display = "none"; setTimeout(live, 300); };
+  img.onerror = () => { cam.style.display = "none"; camNote.style.display = "block"; setTimeout(live, 2000); };
+  img.src = "/live.jpg?" + Date.now();
+})();
+</script>
+</body>
+</html>

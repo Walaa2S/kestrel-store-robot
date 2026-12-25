@@ -1,0 +1,9 @@
+.venv/
+.pio/
+.vscode/
+__pycache__/
+live.jpg
+live.tmp
+
+# Your own Wi-Fi password
+esp32/include/secrets.h

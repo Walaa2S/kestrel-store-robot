@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel simulation</title>
+<style>
+  :root { color-scheme: dark; --bg:#04131c; --card:#08222e; --ink:#e9fbfa; --muted:#93b4bb; --line:#1b4a55; --track:#12343f; --glow:#2ee6d6; --p0:#12a89f; --p1:#3987e5; --p2:#c98500; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0, #0b3442, var(--bg) 60%) fixed; color: var(--ink); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1500px; margin: 0 auto; padding: 14px 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  h1 { margin: 0 auto 0 0; font-size: 22px; letter-spacing: 3px; color: var(--glow); }
+  h2 { margin: 0 0 8px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .note { background: #3a2a10; color: #ffd08a; border: 1px solid #8a5a12; border-radius: 8px; padding: 7px 12px; margin-bottom: 10px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr); gap: 12px; }
+  .card { background: linear-gradient(160deg, #0b2d3b, var(--card)); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+  canvas { display: block; width: 100%; border-radius: 8px; }
+  #caption { margin-top: 8px; min-height: 28px; font-size: 18px; font-weight: 600; color: var(--glow); }
+  .side { display: grid; gap: 12px; align-content: start; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpis div { border-left: 3px solid var(--glow); padding-left: 8px; color: var(--muted); font-size: 12px; }
+  .kpis b { display: block; color: var(--ink); font-size: 22px; }
+  .row { display: grid; grid-template-columns: 92px 1fr 26px; gap: 8px; align-items: center; margin-top: 8px; }
+  .row i { height: 14px; background: var(--track); border-radius: 0 4px 4px 0; }
+  .row u { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+  .row b, td, th { font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); }
+  th:first-child, td:first-child { text-align: left; }
+  tr:last-child td { font-weight: 600; border-bottom: 0; }
+  #log { margin: 0; padding: 0; list-style: none; height: 112px; overflow: hidden; color: var(--muted); }
+  #log li:first-child { color: var(--ink); }
+  button { font: inherit; padding: 7px 14px; color: var(--ink); background: #0a2a37; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+  #end { position: fixed; inset: 0; background: #04131ce8; display: grid; place-items: center; padding: 16px; }
+  #end .card { width: min(760px, 100%); padding: 24px; font-size: 18px; }
+  #end h2 { font-size: 24px; color: var(--glow); }
+  #end .kpis { margin: 16px 0; }
+  #alerts { margin: 0; padding: 0; list-style: none; }
+  #alerts li, #endAlerts li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .remove { color: #ff7a6e; } .offer { color: #ffc14d; } .front { color: #2ee6d6; }
+  #intro { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 40px;
+    background: #04131c; background-image: linear-gradient(#0c2733 1px, transparent 1px), linear-gradient(90deg, #0c2733 1px, transparent 1px); background-size: 40px 40px; }
+  .hook { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1280px; width: 100%; }
+  .hook .tagline { color: var(--muted); font-size: 16px; margin: 0 0 12px; }
+  .hook h1 { font-size: 88px; line-height: 1; letter-spacing: 12px; margin: 0 0 40px; }
+  .hook .problem { font-size: 26px; line-height: 1.45; margin: 0 0 12px; color: var(--ink); }
+  .hook .problem b { color: #ff9a90; font-weight: 600; }
+  .hook .what { font-size: 38px; line-height: 1.25; color: var(--glow); font-weight: 600; margin: 32px 0 40px; padding-left: 20px; border-left: 4px solid var(--glow); }
+  .hook button { font-size: 20px; padding: 14px 32px; background: var(--glow); color: #04131c; border: 0; border-radius: 8px; font-weight: 600; }
+  .hook small { display: block; margin-top: 20px; color: var(--muted); font-size: 14px; }
+  .stage { position: relative; height: 260px; }
+  .bot-robot { position: absolute; top: 140px; left: 0; width: 108px; height: 72px; background: #1d5566; border: 3px solid #2ee6d6; border-radius: 14px; animation: patrol 9s ease-in-out infinite; }
+  .bot-robot .cam { position: absolute; top: -13px; left: 39px; width: 24px; height: 18px; background: #04131c; border: 3px solid #2ee6d6; border-radius: 6px; }
+  .bot-robot .beam { position: absolute; bottom: 66px; left: 10px; width: 82px; height: 110px; background: #2ee6d62e; clip-path: polygon(42% 100%, 58% 100%, 100% 0, 0 0); animation: scan 1.5s ease-in-out infinite alternate; }
+  .bot-robot .nose { position: absolute; right: 10px; top: 24px; border-left: 18px solid #ffc14d; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+  .bot-robot .w { position: absolute; width: 26px; height: 12px; background: #111; border-radius: 4px; }
+  .w1 { top: -9px; left: 8px; } .w2 { top: -9px; right: 8px; } .w3 { bottom: -9px; left: 8px; } .w4 { bottom: -9px; right: 8px; }
+  @keyframes patrol {
+    0% { left: 0; transform: scaleX(1); }
+    45% { left: calc(100% - 108px); transform: scaleX(1); }
+    50% { left: calc(100% - 108px); transform: scaleX(-1); }
+    95% { left: 0; transform: scaleX(-1); }
+    100% { left: 0; transform: scaleX(1); }
+  }
+  @keyframes scan { from { opacity: .5; } to { opacity: 1; } }
+  @media (max-width: 900px) { .hook { grid-template-columns: 1fr; } .hook h1 { font-size: 56px; } }
+  #endLine { font-size: 28px; font-weight: 600; margin: 8px 0 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>KESTREL SIMULATION</h1>
+  <button id="play">Start</button>
+  <button id="restart">Restart</button>
+  <button id="speed">Speed 1x</button>
+</header>
+<div class="note">Simulation, not the real robot. Obstacle stop and route change are planned behavior.</div>
+<div class="grid">
+  <section class="card"><canvas id="shop" width="800" height="620"></canvas><div id="caption" role="status"></div></section>
+  <div class="side">
+    <section class="card"><h2>Robot</h2><div class="kpis">
+      <div><b id="cmd">S</b>Command</div><div><b id="v">0</b>v (cm/s)</div><div><b id="w">0</b>ω (rad/s)</div><div><b id="dist">Clear</b>Ahead</div></div></section>
+    <section class="card"><h2>Counts</h2><div class="kpis">
+      <div><b id="total">0</b>Total</div><div><b id="cam">0</b>By camera</div><div><b id="phone">0</b>By phone</div><div><b id="rep">0</b>Repeats ignored</div></div>
+      <div id="bars"></div></section>
+    <section class="card"><h2>Product and shelf</h2><table id="table"></table></section>
+    <section class="card"><h2>Expiry and offers</h2><ul id="alerts"></ul></section>
+    <section class="card"><h2>Events</h2><ul id="log"></ul></section>
+  </div>
+</div>
+</main>
+<div id="intro"><div class="hook">
+  <div>
+    <p class="tagline">Shop robot for stock counting</p>
+    <h1>KESTREL</h1>
+    <p class="problem">Small stores and storerooms are counted by hand, one item at a time.</p>
+    <p class="problem">It is <b>slow</b>, and items get <b>counted twice</b> or <b>missed</b>.</p>
+    <p class="what">What if a small robot drove through the store, counted the stock itself using computer vision, and showed it live on a dashboard?</p>
+    <button id="go">Start the shop round</button>
+    <small>Simulation of the planned robot, not the real robot</small>
+  </div>
+  <div class="stage" aria-hidden="true">
+    <div class="bot-robot"><span class="beam"></span><span class="cam"></span><span class="w w1"></span><span class="w w2"></span><span class="w w3"></span><span class="w w4"></span><span class="nose"></span></div>
+  </div>
+</div></div>
+<div id="end" hidden><div class="card"><h2>Stock count complete</h2><p id="endLine"></p><div class="kpis" id="endk"></div><table id="endt"></table><h2 style="margin-top:16px">Expiry and offers</h2><ul id="endAlerts" style="margin:0;padding:0;list-style:none"></ul><p style="color:var(--muted)">Simulated values, not test results.</p><button id="close">Close</button></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ctx = $("shop").getContext("2d");
+const PRODUCTS = {WATER: "Water bottle", JUICE: "Juice", CHIPS: "Chips"};
+const COLORS = {WATER: "#12a89f", JUICE: "#3987e5", CHIPS: "#c98500"};
+const SHELVES = ["A", "B", "C"];
+const SPEED = 75, TURN = 2.2, KP = 4, TRACK = 40;   // 1 px = 1 cm
+const REACH = 100, HOLD = .2;                       // camera range, time to accept a code
+const STOP_AT = 92;                                 // obstacle distance that stops the robot
+
+const ITEMS = [
+  ["WATER-001", "A", 200, 45], ["JUICE-001", "A", 290, 45], ["CHIPS-001", "A", 380, 45], ["JUICE-002", "A", 470, 45, true], ["WATER-002", "A", 560, 45],
+  ["CHIPS-002", "B", 755, 185], ["WATER-003", "B", 755, 240], ["JUICE-003", "B", 755, 375], ["CHIPS-003", "B", 755, 425], ["WATER-004", "B", 755, 470],
+  ["JUICE-004", "C", 610, 575], ["CHIPS-004", "C", 560, 575], ["WATER-005", "C", 310, 575], ["CHIPS-005", "C", 240, 575], ["JUICE-005", "C", 180, 575],
+];
+
+let s, running = false, speed = 1, last = 0;
+
+// Each step: go to a point, back up, or run a scene
+const STEPS = [
+  {say: "Shelf A: the robot drives forward and the side camera reads each code", go: [500, 130]},
+  {say: "JUICE-002 faces away, so the robot cannot read it. The worker scans it with a phone", phone: "JUICE-002"},
+  {say: "Shelf A: forward again", go: [620, 130]},
+  {say: "Scenario 2: the robot backs past an item it has already counted", back: 110},
+  {say: "The same code is read again, but the count does not change", go: [670, 130]},
+  {say: "Shelf B", go: [670, 490], person: 0},
+  {say: "Shelf C", go: [140, 490], person: 1},
+];
+
+// Random days to expiry for each run. Four random items are made close to
+// expiry so every run shows each action. The shop owner makes the final decision.
+const ACTIONS = {remove: "Remove from shelf", offer: "Put on offer", front: "Move to front"};
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function expiryDays(n) {
+  const days = Array.from({length: n}, () => rand(15, 90));
+  const order = [...Array(n).keys()].sort(() => Math.random() - .5);
+  [rand(-5, -1), rand(0, 2), rand(3, 7), rand(3, 7)].forEach((d, i) => days[order[i]] = d);
+  return days;
+}
+const actionFor = d => d < 0 ? "remove" : d <= 2 ? "offer" : d <= 7 ? "front" : null;
+const dayWord = n => n + (n === 1 ? " day" : " days");
+const daysText = d => d < 0 ? `expired ${dayWord(-d)} ago` : d === 0 ? "expires today" : `${dayWord(d)} left`;
+
+function reset() {
+  const days = expiryDays(ITEMS.length);
+  s = {t: 0, x: 90, y: 130, a: 0, v: 0, w: 0, step: 0, st: {}, over: false, cmd: "S", caption: "Press Start",
+    items: ITEMS.map(([id, shelf, x, y, hidden], i) => ({id, days: days[i], act: actionFor(days[i]), key: id.split("-")[0], shelf, x, y, hidden, by: null, in: 0, seen: 0, flash: 0, msg: ""})),
+    worker: {x: 330, y: 330, phone: 0}, people: [], log: [], stats: {cam: 0, phone: 0, rep: 0, stop: 0}, detour: []};
+  $("end").hidden = true;
+  say("Ready");
+  panel();
+  draw();
+}
+
+function say(text) { s.log.unshift(text); s.log.length = Math.min(s.log.length, 5); }
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function moveTo(o, x, y, rate, dt) {
+  const d = Math.hypot(x - o.x, y - o.y), step = Math.min(d, rate * dt);
+  if (d > 0) { o.x += (x - o.x) / d * step; o.y += (y - o.y) / d * step; }
+  return d <= step + .01;
+}
+
+// Wheel speeds to motion: v = (vR + vL) / 2, w = (vR - vL) / L
+function drive(v, w, dt) {
+  const vR = v + w * TRACK / 2, vL = v - w * TRACK / 2;
+  s.v = (vR + vL) / 2;
+  s.w = (vR - vL) / TRACK;
+  s.x += s.v * Math.cos(s.a) * dt;
+  s.y += s.v * Math.sin(s.a) * dt;
+  s.a = wrap(s.a + s.w * dt);
+  s.cmd = v > 0 ? "F" : v < 0 ? "B" : w > .05 ? "R" : w < -.05 ? "L" : "S";
+}
+
+function goTo([x, y], dt) {
+  if (Math.hypot(x - s.x, y - s.y) < 4) { drive(0, 0, dt); return true; }
+  const e = wrap(Math.atan2(y - s.y, x - s.x) - s.a);
+  drive(Math.abs(e) > .3 ? 0 : SPEED, Math.max(-TURN, Math.min(TURN, KP * e)), dt);
+  return false;
+}
+
+function ahead() {
+  let best = null;
+  for (const p of s.people) {
+    const dx = p.x - s.x, dy = p.y - s.y;
+    const f = dx * Math.cos(s.a) + dy * Math.sin(s.a), side = -dx * Math.sin(s.a) + dy * Math.cos(s.a);
+    if (f > 0 && f < 220 && Math.abs(side) < 45 && (best === null || f < best)) best = f;
+  }
+  return best;
+}
+
+function count(item, by) {
+  item.by = by;
+  s.stats[by]++;
+  item.flash = 1.4;
+  item.msg = "+1";
+  say(`+1 ${item.id} on shelf ${item.shelf} (${by === "cam" ? "robot camera" : "worker phone"})`);
+  if (item.act) say(`${item.id}, shelf ${item.shelf}: ${daysText(item.days)}. ${ACTIONS[item.act]}`);
+}
+
+function alertList() {
+  return s.items.filter(i => i.by && i.act).sort((a, b) => a.days - b.days)
+    .map(i => `<li><span>${i.id}, shelf ${i.shelf}, ${daysText(i.days)}</span><b class="${i.act}">${ACTIONS[i.act]}</b></li>`).join("")
+    || "<li>No counted item is close to expiry yet</li>";
+}
+
+function look(dt) {
+  for (const it of s.items) {
+    it.flash = Math.max(0, it.flash - dt);
+    const dx = it.x - s.x, dy = it.y - s.y;
+    const f = dx * Math.cos(s.a) + dy * Math.sin(s.a), left = dx * Math.sin(s.a) - dy * Math.cos(s.a);
+    const inView = left > 0 && left < REACH && Math.abs(f) < 22;
+    if (!inView) { it.in = 0; it.done = false; continue; }
+    it.in += dt;
+    if (it.in < HOLD || it.done) continue;
+    it.done = true;
+    if (it.hidden) { if (!it.by) { it.flash = 1.4; it.msg = "?"; say(`${it.id}: code not visible`); } }
+    else if (!it.by) count(it, "cam");
+    else { s.stats.rep++; it.flash = 1.4; it.msg = "="; say(`${it.id} already counted, ignored`); }
+  }
+}
+
+// Scene: the worker walks to the item, scans it with a phone, and walks back
+function phoneScene(id, st, dt) {
+  const it = s.items.find(i => i.id === id), w = s.worker;
+  drive(0, 0, dt);
+  st.k = st.k || 0;
+  if (st.k === 0 && moveTo(w, it.x - 75, 105, 110, dt)) st.k = 1;
+  else if (st.k === 1) { w.phone = 1; st.time = (st.time || 0) + dt; if (st.time > 1.4) { count(it, "phone"); st.k = 2; } }
+  else if (st.k === 2) { st.time += dt; if (st.time > 2.6) { w.phone = 0; st.k = 3; } }
+  else if (st.k === 3 && moveTo(w, 330, 330, 110, dt)) return true;
+  return false;
+}
+
+// Person 0 crosses shelf B and leaves. Person 1 stays in front of shelf C.
+function people(n, st, dt) {
+  if (n === 0) {
+    if (!st.p && s.y > 190) { st.p = {x: 520, y: 310}; s.people = [st.p]; }
+    if (st.p && !st.gone) {
+      if (!st.here) st.here = moveTo(st.p, 670, 310, 130, dt);
+      else if ((st.wait = (st.wait || 0) + dt) > 3.2 && moveTo(st.p, 500, 310, 110, dt)) { st.gone = true; s.people = []; }
+    }
+  } else if (!st.p) { st.p = {x: 430, y: 490}; s.people = [st.p]; }
+}
+
+function update(dt) {
+  if (s.over) return;
+  s.t += dt;
+  const step = STEPS[s.step];
+  if (!step) { finish(); return; }
+  const st = s.st;
+  s.caption = step.say;
+  if (step.person !== undefined) people(step.person, st, dt);
+  let done = false;
+  if (step.phone) done = phoneScene(step.phone, st, dt);
+  else if (step.back) {
+    st.left = st.left ?? step.back;
+    drive(-SPEED, 0, dt);
+    st.left -= SPEED * dt;
+    done = st.left <= 0;
+  } else if (st.route) {
+    // Second case: the person stayed, so back up and take another path
+    s.caption = "The person does not move: back up, change the path, and continue";
+    if (st.route.back > 0) { drive(-SPEED, 0, dt); st.route.back -= SPEED * dt; }
+    else if (!st.route.points.length) st.route = null;
+    else if (goTo(st.route.points[0], dt)) st.route.points.shift();
+  } else {
+    const d = ahead();
+    if (d !== null && d < STOP_AT && !st.passed) {
+      if (!st.halt) { st.halt = true; s.stats.stop++; say("Obstacle ahead: stop"); st.waited = 0; }
+      drive(0, 0, dt);
+      st.waited += dt;
+      s.caption = "A person is in the way: stop and wait";
+      if (st.waited > 3.5 && step.person === 1) { st.passed = true; st.route = {back: 35, points: [[540, 375], [390, 375], [350, 490]]}; say("Still blocked: change path"); }
+    } else {
+      if (st.halt && !st.passed) { st.halt = false; say("Path clear: continue"); }
+      done = goTo(step.go, dt);
+    }
+  }
+  look(dt);
+  if (done) { s.step++; s.st = {}; if (step.person !== 1) s.people = []; }
+}
+
+function finish() {
+  s.over = true;
+  drive(0, 0, 0);
+  s.caption = "Stock count complete"; Object.assign(cam, {z: 1, x: 400, y: 310});
+  panel();
+  running = false;
+  $("play").textContent = "Start";
+  $("endk").innerHTML = [["Items", s.stats.cam + s.stats.phone], ["By camera", s.stats.cam], ["By phone", s.stats.phone], ["Repeats ignored", s.stats.rep], ["Obstacle stops", s.stats.stop]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join("");
+  $("endk").style.gridTemplateColumns = "repeat(5, 1fr)";
+  $("endt").innerHTML = $("table").innerHTML;
+  $("endAlerts").innerHTML = alertList();
+  const need = s.items.filter(i => i.by && i.act).length;
+  $("endLine").textContent = `${s.stats.cam + s.stats.phone} items counted, ${need} need action`;
+  $("end").hidden = false;
+}
+
+function panel() {
+  const n = (k, x) => s.items.filter(i => i.by && (!k || i.key === k) && (!x || i.shelf === x)).length;
+  $("cmd").textContent = s.cmd;
+  $("v").textContent = Math.round(s.v);
+  $("w").textContent = s.w.toFixed(1);
+  const d = ahead();
+  $("dist").textContent = d === null ? "Clear" : Math.round(d) + " cm";
+  $("total").textContent = n();
+  $("cam").textContent = s.stats.cam;
+  $("phone").textContent = s.stats.phone;
+  $("rep").textContent = s.stats.rep;
+  $("bars").innerHTML = Object.keys(PRODUCTS).map(k => `<div class="row"><span>${PRODUCTS[k]}</span><i><u style="width:${n(k) / 5 * 100}%;background:${COLORS[k]}"></u></i><b>${n(k)}</b></div>`).join("");
+  const cell = a => a.map(v => `<td>${v}</td>`).join("");
+  $("table").innerHTML = `<tr><th>Product</th>${SHELVES.map(x => `<th>Shelf ${x}</th>`).join("")}<th>Total</th></tr>` +
+    Object.keys(PRODUCTS).map(k => `<tr><td>${PRODUCTS[k]}</td>${cell(SHELVES.map(x => n(k, x)).concat(n(k)))}</tr>`).join("") +
+    `<tr><td>Total</td>${cell(SHELVES.map(x => n(null, x)).concat(n()))}</tr>`;
+  $("alerts").innerHTML = alertList();
+  $("log").innerHTML = s.log.map(l => `<li>${l}</li>`).join("");
+  $("caption").textContent = s.caption;
+}
+
+function box(x, y, w, h, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 6);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+function text(t, x, y, size = 13, color = "#e9fbfa") {
+  ctx.fillStyle = color;
+  ctx.font = `600 ${size}px "Segoe UI", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.fillText(t, x, y);
+}
+
+function human(p, color, label) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, 20, 13, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#f1c9a5";
+  ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
+  text(label, p.x, p.y + 30, 12);
+}
+
+// View camera: zooms in a little when the robot reads a code or stops, then zooms out
+const cam = {z: 1, x: 400, y: 310};
+function moveCam(dt) {
+  const busy = s.items.some(i => i.flash > 0) || (s.st && s.st.halt);
+  const z = busy && !s.over ? 1.4 : 1, k = Math.min(1, dt * 2.5);
+  cam.z += (z - cam.z) * k;
+  cam.x += ((busy ? s.x : 400) - cam.x) * k;
+  cam.y += ((busy ? s.y : 310) - cam.y) * k;
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0a2430"; ctx.fillRect(0, 0, 800, 620);
+  const z = cam.z, cx = Math.min(800 - 400 / z, Math.max(400 / z, cam.x)), cy = Math.min(620 - 310 / z, Math.max(310 / z, cam.y));
+  ctx.setTransform(z, 0, 0, z, 400 - cx * z, 310 - cy * z);
+  ctx.strokeStyle = "#0f3140"; ctx.lineWidth = 1;
+  for (let i = 40; i < 800; i += 40) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 620); ctx.moveTo(0, i); ctx.lineTo(800, i); ctx.stroke(); }
+  box(150, 14, 470, 54, "#3b2c1c", "#6b4e2e"); text("SHELF A", 110, 46, 15, "#2ee6d6");
+  box(732, 150, 54, 350, "#3b2c1c", "#6b4e2e"); text("SHELF B", 755, 138, 15, "#2ee6d6");
+  box(140, 552, 510, 54, "#3b2c1c", "#6b4e2e"); text("SHELF C", 95, 584, 15, "#2ee6d6");
+  // Camera cone on the left side of the robot
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+  const light = ctx.createLinearGradient(0, -14, 0, -REACH);
+  light.addColorStop(0, "#2ee6d688"); light.addColorStop(1, "#2ee6d600");
+  ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(-5, -14); ctx.lineTo(5, -14); ctx.lineTo(26, -REACH); ctx.lineTo(-26, -REACH); ctx.fill();
+  // Robot
+  for (const [x, y] of [[-20, -24], [8, -24], [-20, 16], [8, 16]]) box(x, y, 14, 8, "#111");
+  box(-26, -18, 52, 36, "#1d5566", "#2ee6d6");
+  ctx.fillStyle = "#ffc14d"; ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(16, -7); ctx.lineTo(16, 7); ctx.fill();
+  box(-6, -20, 12, 10, "#04131c", "#2ee6d6");
+  ctx.restore();
+  for (const it of s.items) {
+    box(it.x - 13, it.y - 13, 26, 26, COLORS[it.key], it.by ? "#7dff9b" : "#04131c");
+    text(it.key[0] + (it.hidden && !it.by ? "?" : ""), it.x, it.y + 5, 14, "#fff");
+    if (it.by && it.act) {  // expiry dot, shown after the item is counted
+      ctx.fillStyle = {remove: "#ff7a6e", offer: "#ffc14d", front: "#2ee6d6"}[it.act];
+      ctx.beginPath(); ctx.arc(it.x + 13, it.y - 13, 6, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#04131c"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    if (it.flash > 0) {
+      const c = it.msg === "+1" ? "#7dff9b" : it.msg === "?" ? "#ff7a6e" : "#c8d4d8";
+      ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.strokeRect(it.x - 19, it.y - 19, 38, 38);
+      const inward = it.shelf === "A" ? [0, 46] : it.shelf === "B" ? [-52, 6] : [0, -32];
+      text(it.msg === "=" ? "counted" : it.msg === "?" ? "no code" : "+1", it.x + inward[0], it.y + inward[1], it.msg === "+1" ? 24 : 14, c);
+    }
+  }
+  human(s.worker, "#2ee6d6", s.worker.phone ? "Worker, phone scan" : "Worker");
+  if (s.worker.phone) {
+    const w = s.worker;
+    ctx.fillStyle = "#7dff9b55"; ctx.beginPath(); ctx.moveTo(w.x + 14, w.y - 12); ctx.lineTo(448, 66); ctx.lineTo(492, 66); ctx.fill();
+    box(w.x + 10, w.y - 18, 9, 15, "#e9fbfa");
+  }
+  for (const p of s.people) human(p, "#ff7a6e", "Customer");
+}
+
+function frame(now) {
+  if (running) {
+    let left = Math.min(.1, (now - last) / 1000) * speed;
+    while (left > 0 && !s.over) { update(Math.min(left, 1 / 60)); left -= 1 / 60; }
+    moveCam(Math.min(.1, (now - last) / 1000));
+    panel();
+    draw();
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+
+$("play").onclick = () => {
+  if (s.over) reset();
+  running = !running;
+  $("play").textContent = running ? "Pause" : "Start";
+};
+$("restart").onclick = () => { reset(); running = true; $("play").textContent = "Pause"; };
+$("speed").onclick = () => { speed = speed === 1 ? 2 : 1; $("speed").textContent = `Speed ${speed}x`; };
+$("go").onclick = () => {
+  $("intro").hidden = true;
+  reset(); running = true; $("play").textContent = "Pause";
+};
+$("close").onclick = () => { $("end").hidden = true; };
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

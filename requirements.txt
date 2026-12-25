@@ -1,0 +1,6 @@
+opencv-contrib-python==5.1.0.95
+pyzbar==0.1.9
+qrcode[pil]==8.2
+python-barcode==0.16.1
+mediapipe==1.2.3
+pyserial
