@@ -102,3 +102,7 @@ Every item needs its own QR label, such as `WATER-001`. A normal shop barcode (E
 ## Credits
 
 Hand tracking uses Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its hand landmarker model (`hand_landmarker.task`).
+
+## License
+
+The project is under the [MIT License](LICENSE): you may use, change and share it if you keep the copyright and license notice. `hand_landmarker.task` is Google's file and keeps its own license.
